@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>TikTok Football Battle PRO</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #053b05; font-family: 'Arial Black', sans-serif; color: white; }
+        canvas { display: block; margin: 0 auto; background: #1a7a1a; border: 10px solid #ffffff33; }
+        
+        /* Панелі з подарунками */
+        .gift-panel { position: absolute; top: 0; width: 220px; height: 100%; background: rgba(0,0,0,0.7); padding: 10px; font-size: 12px; overflow-y: auto; }
+        .left-panel { left: 0; border-right: 3px solid gold; }
+        .right-panel { right: 0; border-left: 3px solid gold; }
+        
+        .player-info { margin-bottom: 15px; border-bottom: 1px solid #444; padding-bottom: 5px; }
+        .player-head { display: flex; align-items: center; gap: 10px; font-size: 16px; color: gold; }
+        .player-head img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid white; }
+        .gift-item { display: flex; align-items: center; gap: 5px; margin: 3px 0; }
+        .gift-item img { width: 20px; height: 20px; }
+
+        #ui-top { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); text-align: center; z-index: 10; }
+        #timer { font-size: 60px; text-shadow: 4px 4px 0px #000; color: #fff; }
+        #win-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); 
+                      display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 100; }
+        #win-screen img { width: 300px; border-radius: 20px; border: 5px solid gold; }
+        #win-screen h1 { font-size: 80px; color: gold; margin: 20px; }
+    </style>
+</head>
+<body>
+
+<div id="ui-top"><div id="timer">04:00</div></div>
+
+<div class="gift-panel left-panel" id="panel-left"></div>
+<div class="gift-panel right-panel" id="panel-right"></div>
+
+<div id="win-screen">
+    <h1 id="winner-name">ПОБЕДИТЕЛЬ!</h1>
+    <img id="winner-img" src="" alt="">
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth - 440; // Віднімаємо ширину панелей
+canvas.height = window.innerHeight;
+
+let players = {};
+let timeLeft = 240; 
+let isGameOver = false;
+
+// ПЕРЕЛІК ФУТБОЛІСТІВ ТА ПОДАРУНКІВ
+const config = {
+    "Месси": {
+        img: "https://via.placeholder.com/100?text=Messi", // ЗАМІНИ НА РЕАЛЬНЕ ФОТО
+        gifts: [
+            {name: "Роза", cost: 10, hp: 5, icon: "🌹"},
+            {name: "Конфетти", cost: 100, hp: 500, icon: "🎉"},
+            {name: "Лебедь", cost: 699, hp: 1000, icon: "🦢"},
+            {name: "Плавание с китом", cost: 2150, hp: 5000, icon: "🐋"},
+            {name: "Мечта Адама", cost: 25999, hp: 50000, icon: "💎"}
+        ], color: "#3498db"
+    },
+    "Роналдо": {
+        img: "https://via.placeholder.com/100?text=Ronaldo",
+        gifts: [
+            {name: "Золотые боксерские перчатки", cost: 10, hp: 5, icon: "🥊"},
+            {name: "Журавлик", cost: 99, hp: 500, icon: "🐦"},
+            {name: "Красочные крылья", cost: 700, hp: 1000, icon: "👐"},
+            {name: "Удар Рокки", cost: 2199, hp: 5000, icon: "💥"},
+            {name: "Феникс", cost: 25999, hp: 50000, icon: "🔥"}
+        ], color: "#e74c3c"
+    },
+    "Мбаппе": {
+        img: "https://via.placeholder.com/100?text=Mbappe",
+        gifts: [
+            {name: "Крошечный динозавр", cost: 10, hp: 5, icon: "🦖"},
+            {name: "Шляпа и усы", cost: 99, hp: 500, icon: "🥸"},
+            {name: "Поезд", cost: 899, hp: 1200, icon: "🚂"},
+            {name: "Дом Джоли", cost: 2199, hp: 5000, icon: "🏠"},
+            {name: "Пламя дракона", cost: 26999, hp: 50000, icon: "🐲"}
+        ], color: "#9b59b6"
+    },
+    "Холанд": {
+        img: "https://via.placeholder.com/100?text=Haaland",
+        gifts: [
+            {name: "Овчарка", cost: 10, hp: 5, icon: "🐕"},
+            {name: "Мишка", cost: 100, hp: 500, icon: "🧸"},
+            {name: "Яркие крылья", cost: 600, hp: 1000, icon: "🦋"},
+            {name: "Танцующие капибары", cost: 2200, hp: 5000, icon: "🐹"},
+            {name: "Лев", cost: 29999, hp: 60000, icon: "🦁"}
+        ], color: "#f1c40f"
+    },
+    "Ямаль": {
+        img: "https://via.placeholder.com/100?text=Yamal",
+        gifts: [
+            {name: "Картофель с мороженым", cost: 10, hp: 5, icon: "🍟"},
+            {name: "Удар кулаком", cost: 90, hp: 500, icon: "👊"},
+            {name: "XXXL цветы", cost: 500, hp: 900, icon: "💐"},
+            {name: "Воздушные поцелуи", cost: 2199, hp: 5000, icon: "😘"},
+            {name: "Горилла", cost: 30000, hp: 60000, icon: "🦍"}
+        ], color: "#2ecc71"
+    }
+};
+
+// Рендер бічних панелей
+function renderPanels() {
+    const keys = Object.keys(config);
+    keys.forEach((name, index) => {
+        const p = config[name];
+        const html = `
+            <div class="player-info">
+                <div class="player-head"><img src="${p.img}"> <b>${name}</b></div>
+                ${p.gifts.map(g => `<div class="gift-item"><span>${g.icon}</span> ${g.name} = +${g.hp}HP</div>`).join('')}
+            </div>`;
+        if (index < 3) document.getElementById('panel-left').innerHTML += html;
+        else document.getElementById('panel-right').innerHTML += html;
+    });
+}
+renderPanels();
+
+class Footballer {
+    constructor(name, hp) {
+        this.name = name;
+        this.hp = hp;
+        this.radius = 50;
+        this.x = Math.random() * (canvas.width - 100) + 50;
+        this.y = Math.random() * (canvas.height - 100) + 50;
+        this.dx = (Math.random() - 0.5) * 8;
+        this.dy = (Math.random() - 0.5) * 8;
+        this.img = new Image();
+        this.img.src = config[name].img;
+    }
+
+    draw() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(this.img, this.x - this.radius, this.y - this.radius, this.radius * 2, this.radius * 2);
+        ctx.restore();
+        
+        ctx.strokeStyle = "white";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = "white";
+        ctx.font = "bold 18px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(this.name, this.x, this.y + this.radius + 20);
+        ctx.fillStyle = "yellow";
+        ctx.fillText(Math.floor(this.hp) + " HP", this.x, this.y + this.radius + 40);
+    }
+}
+
+function getDamage(hp) {
+    if (hp <= 250) return 1;
+    if (hp <= 500) return 3;
+    if (hp <= 800) return 5;
+    if (hp <= 1000) return 10;
+    if (hp <= 5000) return 15;
+    if (hp <= 10000) return 30;
+    if (hp <= 25000) return 60;
+    if (hp <= 50000) return 125;
+    return 300;
+}
+
+function addGift(giftName) {
+    for (let name in config) {
+        let foundGift = config[name].gifts.find(g => g.name === giftName);
+        if (foundGift) {
+            if (players[name]) players[name].hp += foundGift.hp;
+            else players[name] = new Footballer(name, foundGift.hp);
+        }
+    }
+}
+
+function update() {
+    if (isGameOver) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    let active = Object.values(players);
+    active.forEach((p, i) => {
+        p.x += p.dx; p.y += p.dy;
+        if (p.x - p.radius < 0 || p.x + p.radius > canvas.width) p.dx *= -1;
+        if (p.y - p.radius < 0 || p.y + p.radius > canvas.height) p.dy *= -1;
+
+        for (let j = i + 1; j < active.length; j++) {
+            let p2 = active[j];
+            if (Math.hypot(p.x - p2.x, p.y - p2.y) < p.radius + p2.radius) {
+                p.hp -= getDamage(p.hp);
+                p2.hp -= getDamage(p2.hp);
+                p.dx *= -1; p2.dx *= -1;
+            }
+        }
+        if (p.hp <= 0) delete players[p.name];
+        p.draw();
+    });
+    requestAnimationFrame(update);
+}
+
+setInterval(() => {
+    if (isGameOver) return;
+    if (timeLeft > 0) {
+        timeLeft--;
+    } else {
+        let aliveCount = Object.keys(players).length;
+        if (aliveCount > 1) {
+            timeLeft = 30; // Овертайм якщо більше одного гравця
+        } else if (aliveCount === 1) {
+            showWin(Object.values(players)[0]);
+        }
+    }
+    let m = Math.floor(timeLeft / 60);
+    let s = timeLeft % 60;
+    document.getElementById('timer').innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+}, 1000);
+
+function showWin(winner) {
+    isGameOver = true;
+    const screen = document.getElementById('win-screen');
+    document.getElementById('winner-name').innerText = "ПОБЕДИТЕЛЬ " + winner.name;
+    document.getElementById('winner-img').src = config[winner.name].img;
+    screen.style.display = "flex";
+    setTimeout(() => location.reload(), 10000);
+}
+
+// ТЕСТ КНОПКАМИ (1,2,3,4,5)
+window.addEventListener('keydown', (e) => {
+    const testGifts = ["Роза", "Золотые боксерские перчатки", "Крошечный динозавр", "Овчарка", "Картофель с мороженым"];
+    if (e.key >= 1 && e.key <= 5) addGift(testGifts[e.key-1]);
+});
+
+update();
+</script>
+</body>
+</html>
